@@ -35,9 +35,9 @@ describe("planBaseViewSync", () => {
 		const app = createFakeApp([{ path: "base.base", frontmatter: {}, body: EMPTY_BASE }]);
 		const markers = [marker({ id: "weight", concern: ["Vitals"] })];
 
-		const plan = await planBaseViewSync(app, settings(), markers, [profile({ person: "Khoa" })]);
+		const plan = await planBaseViewSync(app, settings(), markers, [profile({ person: "Alice" })]);
 
-		expect(plan?.diff.toAdd.map((v) => v.name)).toEqual(["Vitals", "Vitals — Khoa"]);
+		expect(plan?.diff.toAdd.map((v) => v.name)).toEqual(["Vitals", "Vitals — Alice"]);
 	});
 });
 
@@ -47,14 +47,14 @@ describe("applyBaseViewSync", () => {
 		const markers = [marker({ id: "weight", concern: ["Vitals"] })];
 		const s = settings();
 
-		const plan = await planBaseViewSync(app, s, markers, [profile({ person: "Khoa" })]);
+		const plan = await planBaseViewSync(app, s, markers, [profile({ person: "Alice" })]);
 		const ok = await applyBaseViewSync(app, s, plan!, []);
 
 		expect(ok).toBe(true);
-		expect(s.managedBaseViews.sort()).toEqual(["Vitals", "Vitals — Khoa"]);
+		expect(s.managedBaseViews.sort()).toEqual(["Vitals", "Vitals — Alice"]);
 		const written = await app.vault.read(file(app, "base.base"));
 		expect(written).toContain('name: "Vitals"');
-		expect(written).toContain('name: "Vitals — Khoa"');
+		expect(written).toContain('name: "Vitals — Alice"');
 	});
 
 	it("re-running the plan+apply on its own output is a no-op (idempotent)", async () => {

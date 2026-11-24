@@ -41,10 +41,10 @@ describe("resolveConcernViewName", () => {
 
 describe("concernViewNameForProfile", () => {
 	it("appends the person to a plain label", () => {
-		expect(concernViewNameForProfile("Vitals", "Khoa")).toBe("Vitals — Khoa");
+		expect(concernViewNameForProfile("Vitals", "Alice")).toBe("Vitals — Alice");
 	});
 
 	it("appends the person to a concernViewOverrides-resolved name the same way", () => {
-		expect(concernViewNameForProfile("Liver Panel", "Maru")).toBe("Liver Panel — Maru");
+		expect(concernViewNameForProfile("Liver Panel", "Bob")).toBe("Liver Panel — Bob");
 	});
 });

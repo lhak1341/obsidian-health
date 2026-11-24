@@ -13,11 +13,11 @@ function profile(overrides: Partial<ProfileNote> = {}): ProfileNote {
 describe("computeDesiredBaseViews", () => {
 	it("produces one base view and one per-profile view per concern key", () => {
 		const markers = [marker({ id: "a", concern: ["Vitals"] }), marker({ id: "b", concern: ["Vitals"] })];
-		const profiles = [profile({ person: "Khoa" }), profile({ person: "Maru" })];
+		const profiles = [profile({ person: "Alice" }), profile({ person: "Bob" })];
 
 		const views = computeDesiredBaseViews(markers, profiles, {});
 
-		expect(views.map((v) => v.name)).toEqual(["Vitals", "Vitals — Khoa", "Vitals — Maru"]);
+		expect(views.map((v) => v.name)).toEqual(["Vitals", "Vitals — Alice", "Vitals — Bob"]);
 	});
 
 	it("sorts concerns alphabetically by key and derives multiple concerns from live marker data", () => {
@@ -31,9 +31,9 @@ describe("computeDesiredBaseViews", () => {
 
 	it("respects concernViewOverrides for the base name, then suffixes per profile", () => {
 		const markers = [marker({ id: "a", concern: ["liver"] })];
-		const views = computeDesiredBaseViews(markers, [profile({ person: "Khoa" })], { liver: "Liver Panel" });
+		const views = computeDesiredBaseViews(markers, [profile({ person: "Alice" })], { liver: "Liver Panel" });
 
-		expect(views.map((v) => v.name)).toEqual(["Liver Panel", "Liver Panel — Khoa"]);
+		expect(views.map((v) => v.name)).toEqual(["Liver Panel", "Liver Panel — Alice"]);
 	});
 
 	it("puts date first, then markers sorted by baseOrder, unset markers last alphabetically by id", () => {
@@ -60,10 +60,10 @@ describe("computeDesiredBaseViews", () => {
 
 	it("gives a per-profile view a person filter and no filter on the base view", () => {
 		const markers = [marker({ id: "a", concern: ["Vitals"] })];
-		const views = computeDesiredBaseViews(markers, [profile({ person: "Khoa" })], {});
+		const views = computeDesiredBaseViews(markers, [profile({ person: "Alice" })], {});
 
 		expect(views.find((v) => v.name === "Vitals")?.personFilter).toBeUndefined();
-		expect(views.find((v) => v.name === "Vitals — Khoa")?.personFilter).toBe('person == "Khoa"');
+		expect(views.find((v) => v.name === "Vitals — Alice")?.personFilter).toBe('person == "Alice"');
 	});
 });
 
@@ -74,8 +74,8 @@ describe("serializeBaseView", () => {
 	});
 
 	it("renders a per-profile view with a filters block", () => {
-		const text = serializeBaseView({ name: "Vitals — Khoa", order: ["date"], personFilter: 'person == "Khoa"' });
-		expect(text).toContain('    filters:\n      and:\n        - person == "Khoa"');
+		const text = serializeBaseView({ name: "Vitals — Alice", order: ["date"], personFilter: 'person == "Alice"' });
+		expect(text).toContain('    filters:\n      and:\n        - person == "Alice"');
 	});
 
 	it("escapes an embedded double quote in the name", () => {
@@ -98,19 +98,19 @@ describe("parseViewBlocks", () => {
 		"    sort:",
 		"      - property: date",
 		'  - type: table',
-		'    name: "Vitals — Khoa"',
+		'    name: "Vitals — Alice"',
 		"    filters:",
 		"      and:",
-		'        - person == "Khoa"',
+		'        - person == "Alice"',
 		"    order:",
 		"      - date",
 	].join("\n");
 
 	it("finds both views with correct names and line ranges", () => {
 		const blocks = parseViewBlocks(sample);
-		expect(blocks.map((b) => b.name)).toEqual(["Vitals", "Vitals — Khoa"]);
+		expect(blocks.map((b) => b.name)).toEqual(["Vitals", "Vitals — Alice"]);
 		expect(blocks[0]).toEqual({ name: "Vitals", startLine: 4, endLine: 11 });
-		expect(blocks[1]).toEqual({ name: "Vitals — Khoa", startLine: 11, endLine: 18 });
+		expect(blocks[1]).toEqual({ name: "Vitals — Alice", startLine: 11, endLine: 18 });
 	});
 
 	it("returns an empty array when there's no views: key", () => {

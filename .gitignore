@@ -10,3 +10,6 @@ styles.css
 
 # Graphify: a local build output, rebuilt by the post-commit hook (graphify hook install)
 graphify-out/
+
+# Local dev notes: planning docs, prototypes and research, kept out of the public repo
+.scratch/
