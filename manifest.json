@@ -1,9 +1,9 @@
 {
-	"id": "health",
+	"id": "lhak-health",
 	"name": "Health",
 	"version": "0.1.0",
 	"minAppVersion": "1.10.0",
 	"description": "Frontmatter-first Health Dashboard: derives flags, trend arrows, and history charts from per-visit lab notes.",
-	"author": "lhak",
+	"author": "lhak1341",
 	"isDesktopOnly": false
 }

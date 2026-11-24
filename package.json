@@ -12,7 +12,9 @@
 		"test": "vitest run",
 		"lint": "eslint . --max-warnings 0 && stylelint styles.src.css",
 		"lint:fix": "eslint . --fix",
-		"deploy": "bun run build && bun run scripts/deploy.mjs"
+		"deploy": "bun run build && bun run scripts/deploy.mjs",
+		"check": "bun run typecheck && bun run lint && bun run test",
+		"verify:release": "bun run scripts/verify-release.mjs"
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",
@@ -20,15 +22,19 @@
 		"esbuild": "^0.28.2",
 		"eslint": "^10.8.1",
 		"eslint-plugin-obsidianmd": "0.4.1",
-		"happy-dom": "^20.14.5",
+		"happy-dom": "^21.0.4",
 		"obsidian": "^1.7.2",
 		"stylelint": "^18",
 		"typescript": "5.9.3",
 		"typescript-eslint": "^8.67.0",
-		"vitest": "^4.1.11"
+		"vitest": "^4.1.12"
 	},
 	"dependencies": {
 		"@lhak/style": "file:./vendor/lhak-style",
 		"html-to-image": "^1.11.13"
+	},
+	"overrides": {
+		"moment": "^2.31.0",
+		"minimatch": "^11.0.1"
 	}
 }

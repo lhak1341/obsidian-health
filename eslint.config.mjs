@@ -3,7 +3,7 @@ import tseslint from "typescript-eslint";
 
 export default tseslint.config(
 	{
-		ignores: ["main.js", "styles.css", "node_modules/**", "vendor/**", "esbuild.config.mjs", "vitest.config.ts", "scripts/deploy.mjs", "scripts/styles.mjs", "scripts/styles.d.mts", "stylelint.config.mjs"],
+		ignores: ["main.js", "styles.css", "node_modules/**", "vendor/**", "esbuild.config.mjs", "vitest.config.ts", "scripts/deploy.mjs", "scripts/verify-release.mjs", "scripts/styles.mjs", "scripts/styles.d.mts", "stylelint.config.mjs"],
 	},
 	...obsidianmd.configs.recommended,
 	{
@@ -62,14 +62,6 @@ export default tseslint.config(
 		files: ["src/vault/writer.ts", "src/vault/writer.test.ts", "src/vault/reader.ts", "src/vault/base-view-sync.ts", "src/vault/base-view-sync.test.ts"],
 		rules: {
 			"obsidianmd/no-tfile-tfolder-cast": "off",
-		},
-	},
-	{
-		// Command ids are documented in CLAUDE.md and referenced by obsidian-cli scripts
-		// and vault hotkeys; the plugin-id prefix is intentional and stable, not an oversight.
-		files: ["src/main.ts"],
-		rules: {
-			"obsidianmd/commands/no-plugin-id-in-command-id": "off",
 		},
 	},
 	{
