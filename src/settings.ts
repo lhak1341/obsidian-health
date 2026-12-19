@@ -71,10 +71,13 @@ export const DEFAULT_SETTINGS: HealthPluginSettings = {
 /** The settings `loadData()` returned, over the defaults. Font keys go through the shared
  *  font-role reader, which keeps every saved choice and reads HLTH's old `"health"` default as
  *  `"default"` (both mean "follow the theme"). Nested maps are copied, never shared with
- *  DEFAULT_SETTINGS. */
+ *  DEFAULT_SETTINGS. Only keys DEFAULT_SETTINGS has are kept, so a key no code reads any more
+ *  (`basesFolder`, `concernBaseOverrides`, `profileLabels`, `concernLabels`) is dropped from
+ *  `data.json` on the next save instead of being written back forever. */
 export function settingsFromSaved(data: unknown): HealthPluginSettings {
 	// Saved data predates the current types (an old font choice is `"health"`), so it is read as unknown.
-	const saved = (typeof data === "object" && data !== null ? data : {}) as Partial<HealthPluginSettings>;
+	const raw = (typeof data === "object" && data !== null ? data : {}) as Record<string, unknown>;
+	const saved = Object.fromEntries(Object.entries(raw).filter(([key]) => key in DEFAULT_SETTINGS)) as Partial<HealthPluginSettings>;
 	return {
 		...DEFAULT_SETTINGS,
 		...saved,

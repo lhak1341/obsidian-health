@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { saveOrder, type SettingsSectionContext } from "./settings-context";
+import { moveItem, saveOrder, type SettingsSectionContext } from "./settings-context";
 
 interface Item {
 	id: string;
@@ -11,6 +11,20 @@ function makeCtx() {
 	const ctx = { markDirty } as unknown as SettingsSectionContext;
 	return { ctx, markDirty };
 }
+
+describe("moveItem", () => {
+	it("moves an entry down or up, as a list drag reports it", () => {
+		expect(moveItem(["a", "b", "c", "d"], 0, 2)).toEqual(["b", "c", "a", "d"]);
+		expect(moveItem(["a", "b", "c", "d"], 3, 1)).toEqual(["a", "d", "b", "c"]);
+	});
+
+	it("returns a copy, and the list unchanged for an out-of-range index", () => {
+		const items = ["a", "b"];
+		expect(moveItem(items, 0, 5)).toEqual(["a", "b"]);
+		expect(moveItem(items, 0, 1)).not.toBe(items);
+		expect(items).toEqual(["a", "b"]);
+	});
+});
 
 describe("saveOrder", () => {
 	it("assigns sparse order values (10, 20, 30…) in list order", async () => {

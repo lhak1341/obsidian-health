@@ -82,16 +82,4 @@ export default tseslint.config(
 			"@typescript-eslint/no-unsafe-member-access": "off",
 		},
 	},
-	{
-		// Deliberately staying on the classic display() API rather than getSettingDefinitions():
-		// the declarative renderer wraps the whole tab in one framework-owned card with
-		// zero-padding, same-weight headings, which reads worse than this plugin's sibling
-		// (obsidian-lhak-dashboard, obsidian-linear-calendar) settings tabs -- confirmed by direct
-		// visual comparison against the running app. A single-vault personal plugin doesn't need
-		// 1.13+ settings-search indexing enough to trade away a consistent look across plugins.
-		files: ["src/settings-tab.ts"],
-		rules: {
-			"obsidianmd/settings-tab/prefer-setting-definitions": "off",
-		},
-	},
 );

@@ -19,7 +19,7 @@
    sets the root font size to the Text size setting, so 1rem was 19px when the px sizes were
    converted (12px = 0.6316rem), and the text now scales with that setting.
 
-   The settings tab, its icon picker and the drag-reorder list sit outside any `.lk-root`, in
+   The settings tab and its icon picker sit outside any `.lk-root`, in
    Obsidian's own UI, so those rules keep reading Obsidian's variables. */
 .health-dashboard-outer,
 .health-planner-outer,
@@ -976,67 +976,6 @@ svg.hlth-chart {
 
 .hlth-modal-footer {
 	margin-top: 14px;
-}
-
-/* ── Settings tab: profile accordions ────────────────────────────────────── */
-/* Matches the 20px card padding Obsidian's own .setting-items rows get; a bare
-   <details> in that context otherwise sits flush against the box edge. */
-.setting-items > details.hlth-settings-details {
-	padding: 20px;
-}
-
-.setting-items > details.hlth-settings-details:not(:first-child) {
-	border-top: 1px solid var(--background-modifier-border);
-}
-
-.setting-items > details.hlth-settings-details > summary {
-	cursor: pointer;
-	font-weight: var(--font-medium);
-}
-
-.setting-items > details.hlth-settings-details[open] > summary {
-	margin-bottom: 8px;
-}
-
-/* ── Settings tab: drag-to-reorder marker list ───────────────────────────── */
-.hlth-order-list {
-	display: flex;
-	flex-direction: column;
-	gap: 2px;
-}
-
-.hlth-order-row {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	padding: 6px 8px;
-	border-radius: 4px;
-	cursor: grab;
-	border: 1px solid transparent;
-}
-
-.hlth-order-row:hover {
-	background: var(--background-modifier-hover);
-}
-
-.hlth-order-row.hlth-order-dragging {
-	opacity: 0.4;
-}
-
-.hlth-order-row.hlth-order-over {
-	border-top: 2px solid var(--interactive-accent);
-}
-
-.hlth-order-handle {
-	color: var(--text-faint);
-	font-size: 0.7368rem;
-	line-height: 1;
-	flex: none;
-}
-
-.hlth-order-name {
-	font-size: 0.6842rem;
-	color: var(--text-normal);
 }
 
 /* ── lhak-dashboard widget ────────────────────────────────────────────────────────────────

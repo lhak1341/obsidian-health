@@ -36,6 +36,19 @@ describe("settingsFromSaved", () => {
 		expect(settings.concernIcons).toEqual({ kidney: "bean", liver: "lucide-flask-conical" });
 	});
 
+	it("drops saved keys no code reads, keeping every known one", () => {
+		const settings = settingsFromSaved({
+			basesFolder: "bases",
+			concernBaseOverrides: { kidney: "Kidney.base" },
+			profileLabels: { a: "A" },
+			concernLabels: { kidney: "Kidneys" },
+			defaultProfile: "Alex",
+			managedBaseViews: ["Kidney"],
+		});
+		expect(Object.keys(settings).sort()).toEqual(Object.keys(DEFAULT_SETTINGS).sort());
+		expect(settings).toMatchObject({ defaultProfile: "Alex", managedBaseViews: ["Kidney"] });
+	});
+
 	it("never shares a nested map with the defaults", () => {
 		const settings = settingsFromSaved({});
 		settings.concernIcons.kidney = "bean";

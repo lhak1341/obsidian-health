@@ -13,13 +13,22 @@
   DOM state or scattered fields. Row open/close is the one exception: it self-handles via CSS
   class toggle and does NOT trigger a repaint — don't wire a new toggle through the same path
   without checking whether it actually needs one.
-- A new settings-tab section with its own drag-reorder/rename/CRUD block follows the
-  `SettingsSectionContext` + stateful section-class pattern (`settings-context.ts`,
-  `settings-concern-section.ts`, `settings-profile-section.ts`). Do not grow
+- The settings tab is built from `getSettingDefinitions()` (Obsidian 1.13, so `minAppVersion`
+  1.13.0), so its rows are in Obsidian's settings search. `control` rows route through
+  `settings-controls.ts` (`readControl`/`writeControl`, throws on an unknown key; a new control
+  key goes in its `CONTROL_KEYS`), and `setControlValue` saves through `SettingsDirtyTracker`.
+  `getSettingDefinitions()` also runs at plugin load, so it never scans the vault: rows built
+  from the vault read `SettingsSnapshot` (`settings-snapshot.ts`), and a page's `statusRow`
+  starts a rescan when it renders and the snapshot is missing or the folder paths changed.
+- A new settings page with its own reorder/rename/CRUD block follows the
+  `SettingsSectionContext` + section-class pattern (`settings-context.ts`,
+  `settings-concern-section.ts`, `settings-profile-section.ts`): the class returns a `page`
+  definition. A form that writes notes (profiles) is a `Modal` with one submit
+  (`settings-modals.ts`), never `control` rows, which commit per keystroke. Do not grow
   `settings-tab.ts` directly.
 - Settings-tab classes cannot be instantiated in tests. Extract the decision logic — see
-  `SettingsDirtyTracker` (`settings-dirty-tracker.ts`) and `saveOrder`
-  (`settings-context.ts`), both tested with zero Obsidian imports.
+  `settings-controls.ts`, `SettingsSnapshot`, `SettingsDirtyTracker`, and `saveOrder`/`moveItem`
+  (`settings-context.ts`), all tested with zero Obsidian imports.
 - Don't use Obsidian's `Setting` class inside the dashboard/planner/visit-editor family — its
   rows render full-settings-page-sized, clashing with the compact `.hlth-editor-*` language.
   Build inputs directly with `.hlth-editor-field`/`.hlth-editor-select` instead (see

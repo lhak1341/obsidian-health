@@ -1,74 +1,154 @@
-import { Notice, Setting } from "obsidian";
-import { groupByConcern, normalizeConcernKey } from "./core/concern";
-import type { MarkerNote } from "./core/types";
-import { labelForConcern } from "./core/concern-registry";
-import { renderDragReorderList } from "./render/drag-reorder";
+import { Notice, type SettingDefinitionItem, type SettingDefinitionList, type SettingDefinitionPage, type SettingDefinitionRender } from "obsidian";
 import { IconSuggest } from "@lhak/style/obsidian-helpers";
+import { groupByConcern, normalizeConcernKey } from "./core/concern";
+import { labelForConcern } from "./core/concern-registry";
+import type { MarkerNote } from "./core/types";
 import { iconForConcern } from "./render/icons";
-import { saveOrder, type SettingsSectionContext } from "./settings-context";
+import { moveItem, saveOrder, type SettingsSectionContext } from "./settings-context";
+import { ConcernOverrideModal } from "./settings-modals";
 import type { VaultSnapshot } from "./vault/reader";
 import { renameConcern as renameConcernInVault, saveMarkerOrder } from "./vault/writer";
 
-/** Concern → Base overrides, per-concern row order, and concern rename/icon -- the concern-taxonomy
- *  half of the settings tab, split out from profile management (settings-profile-section.ts). */
+/** The "Concerns" settings page: concern → base view overrides, then one sub-page per concern with
+ *  its rename, icon and marker order -- the concern-taxonomy half of the settings tab, split out from
+ *  profile management (settings-profile-section.ts). Builds definitions only; the tab renders them. */
 export class ConcernSection {
 	constructor(private readonly ctx: SettingsSectionContext) {}
 
-	render(root: HTMLElement, snapshot: VaultSnapshot | undefined): void {
-		this.renderConcernOverrides(root);
-		this.renderRowOrder(root, snapshot);
+	page(snapshot: VaultSnapshot | undefined): SettingDefinitionPage {
+		return {
+			type: "page",
+			name: "Concerns",
+			desc: "Base view overrides, and each concern's name, icon and marker order.",
+			items: [this.overridesList(), ...this.concernGroups(snapshot)],
+		};
 	}
 
-	private renderConcernOverrides(root: HTMLElement): void {
-		new Setting(root).setName("Concern → base view overrides").setHeading();
-		root.createEl("p", {
-			cls: "setting-item-description",
-			text: "A concern header switches the configured base file (see base file path above) to the view named after the concern. Override the view name here when it differs.",
-		});
-		const items = root.createDiv("setting-group").createDiv("setting-items");
-
-		const settings = this.ctx.plugin.settings;
-		const overrides = settings.concernViewOverrides;
-
-		for (const concern of Object.keys(overrides)) {
-			new Setting(items)
-				.setName(labelForConcern(concern))
-				.addText((text) =>
-					text.setValue(overrides[concern]).onChange((value) => {
-						overrides[concern] = value;
-						void this.ctx.saveQuiet();
-					}),
-				)
-				.addExtraButton((btn) =>
-					btn
-						.setIcon("trash")
-						.setTooltip("Remove override")
-						.onClick(() => {
-							delete overrides[concern];
-							void this.ctx.saveQuiet();
-							this.ctx.rerender();
-						}),
-				);
-		}
-
-		let newConcern = "";
-		let newViewName = "";
-		new Setting(items)
-			.setName("Add override")
-			.addText((text) => text.setPlaceholder("Concern").onChange((value) => (newConcern = value)))
-			.addText((text) => text.setPlaceholder("View name").onChange((value) => (newViewName = value)))
-			.addButton((btn) =>
-				btn.setButtonText("Add").onClick(() => {
-					const key = normalizeConcernKey(newConcern);
-					if (!key || !newViewName.trim()) {
-						new Notice("Both concern and view name are required.");
-						return;
-					}
-					overrides[key] = newViewName.trim();
-					void this.ctx.saveQuiet();
-					this.ctx.rerender();
+	private overridesList(): SettingDefinitionList {
+		const overrides = this.ctx.plugin.settings.concernViewOverrides;
+		const concerns = Object.keys(overrides);
+		return {
+			type: "list",
+			heading: "Base view overrides",
+			emptyState:
+				"A concern header switches the base file (see base file path) to the view named after the concern. Add an override when that view has another name.",
+			addItem: {
+				name: "Add override",
+				action: () =>
+					new ConcernOverrideModal(this.ctx.app, (concern, viewName) => {
+						overrides[normalizeConcernKey(concern)] = viewName;
+						void this.ctx.saveQuiet().then(() => this.ctx.rebuild());
+					}).open(),
+			},
+			onDelete: (index) => {
+				const concern = concerns[index];
+				if (concern === undefined) return;
+				delete overrides[concern];
+				void this.ctx.saveQuiet().then(() => this.ctx.rebuild());
+			},
+			items: concerns.map(
+				(concern): SettingDefinitionRender => ({
+					name: labelForConcern(concern),
+					desc: "Base view this concern's header opens.",
+					aliases: ["base view", "override"],
+					render: (setting) => {
+						setting.addText((text) =>
+							text.setValue(overrides[concern] ?? "").onChange((value) => {
+								overrides[concern] = value;
+								void this.ctx.saveQuiet();
+							}),
+						);
+					},
 				}),
-			);
+			),
+		};
+	}
+
+	/** Which dashboard column (left/center/right) a concern lands in is NOT configurable here --
+	 *  it's a hardcoded, deliberately-stable pin (CONCERN_CONFIG in core/concern-registry.ts).
+	 *  Marker order only controls marker order within a concern. */
+	private concernGroups(snapshot: VaultSnapshot | undefined): SettingDefinitionItem[] {
+		const byConcern = groupByConcern(snapshot?.markers ?? [], (marker) => marker.concern.map(normalizeConcernKey));
+		const concerns = [...byConcern.keys()].sort((a, b) => a.localeCompare(b));
+		const markerCount = snapshot?.markers.length ?? 0;
+		const status = snapshot
+			? concerns.length === 0
+				? `No markers with a concern yet in ${this.ctx.plugin.settings.markersFolder}.`
+				: `${markerCount} markers in ${concerns.length} concerns, from ${this.ctx.plugin.settings.markersFolder}.`
+			: "Loading markers…";
+		return [
+			{
+				type: "group",
+				heading: "Concerns",
+				items: [
+					this.ctx.statusRow("Markers", status),
+					...concerns.map((concern) => {
+						const markers = byConcern
+							.get(concern)!
+							.sort((a, b) => (a.order ?? Number.POSITIVE_INFINITY) - (b.order ?? Number.POSITIVE_INFINITY) || a.name.localeCompare(b.name));
+						return this.concernPage(concern, markers, snapshot);
+					}),
+				],
+			},
+		];
+	}
+
+	private concernPage(concern: string, markers: MarkerNote[], snapshot: VaultSnapshot | undefined): SettingDefinitionPage {
+		return {
+			type: "page",
+			name: labelForConcern(concern),
+			// Said once here, not on every marker row: there it repeated down the list and matched
+			// every marker in a settings search for "marker" or "order".
+			desc: `${markers.length} ${markers.length === 1 ? "marker" : "markers"}. Drag them to reorder; a drop writes order: to each marker note.`,
+			items: [
+				{ type: "group", items: [this.renameRow(concern, snapshot), this.iconRow(concern)] },
+				{
+					type: "list",
+					heading: "Marker order",
+					emptyState: "No markers.",
+					onReorder: (from, to) => void this.saveConcernOrder(moveItem(markers, from, to)).then(() => this.ctx.rebuild()),
+					items: markers.map((marker) => ({ name: marker.name })),
+				},
+			],
+		};
+	}
+
+	private renameRow(concern: string, snapshot: VaultSnapshot | undefined): SettingDefinitionRender {
+		return {
+			name: "Rename concern",
+			desc: "Rewrites concern: on every marker note in this group -- a real rename, not a display override. Carries over its base view override and icon, if either is set.",
+			render: (setting) => {
+				let renameTo = "";
+				setting
+					.addText((text) => text.setPlaceholder(labelForConcern(concern)).onChange((value) => (renameTo = value)))
+					.addButton((btn) => btn.setButtonText("Rename").onClick(() => void this.renameConcern(snapshot, concern, renameTo)));
+			},
+		};
+	}
+
+	private iconRow(concern: string): SettingDefinitionRender {
+		return {
+			name: "Icon",
+			desc: 'Lucide icon name (e.g. "activity", "droplet") shown next to this column\'s header. Leave blank for the built-in default.',
+			aliases: ["lucide"],
+			render: (setting) => {
+				const icons = this.ctx.plugin.settings.concernIcons;
+				const preview = setting.controlEl.createSpan({ cls: "hlth-icon-preview" });
+				preview.appendChild(iconForConcern(concern, icons));
+				setting.addText((text) => {
+					new IconSuggest(this.ctx.app, text.inputEl);
+					text.setPlaceholder("(Default)")
+						.setValue(icons[concern] ?? "")
+						.onChange((value) => {
+							if (value.trim()) icons[concern] = value.trim();
+							else delete icons[concern];
+							preview.empty();
+							preview.appendChild(iconForConcern(concern, icons));
+							void this.ctx.save();
+						});
+				});
+			},
+		};
 	}
 
 	private async renameConcern(snapshot: VaultSnapshot | undefined, oldConcern: string, newConcernRaw: string): Promise<void> {
@@ -83,65 +163,6 @@ export class ConcernSection {
 		await this.ctx.save();
 		new Notice(`Renamed "${oldConcern}" to "${newConcern}".`);
 		await this.ctx.reload();
-	}
-
-	/** Which dashboard column (left/center/right) a concern lands in is NOT configurable here --
-	 *  it's a hardcoded, deliberately-stable pin (CONCERN_CONFIG in core/concern-registry.ts).
-	 *  Row order below only controls marker order within a concern. */
-	private renderRowOrder(root: HTMLElement, snapshot: VaultSnapshot | undefined): void {
-		new Setting(root).setName("Row order").setHeading();
-		root.createEl("p", {
-			cls: "setting-item-description",
-			text: "Drag to reorder markers within a concern. Dropping writes order: to every marker note in that group -- no manual renumbering.",
-		});
-		const items = root.createDiv("setting-group").createDiv("setting-items");
-
-		const byConcern = groupByConcern(snapshot?.markers ?? [], (marker) => marker.concern.map(normalizeConcernKey));
-
-		const concerns = [...byConcern.keys()].sort((a, b) => a.localeCompare(b));
-		if (concerns.length === 0) {
-			items.createEl("p", { cls: "setting-item-description", text: "No markers with a concern yet." });
-			return;
-		}
-
-		for (const concern of concerns) {
-			const markers = byConcern.get(concern)!.sort((a, b) => (a.order ?? Number.POSITIVE_INFINITY) - (b.order ?? Number.POSITIVE_INFINITY) || a.name.localeCompare(b.name));
-			this.renderConcernOrderList(items, concern, markers, snapshot);
-		}
-	}
-
-	private renderConcernOrderList(root: HTMLElement, concern: string, markers: MarkerNote[], snapshot: VaultSnapshot | undefined): void {
-		const details = root.createEl("details", { cls: "hlth-settings-details" });
-		details.createEl("summary", { text: `${labelForConcern(concern)} (${markers.length})` });
-
-		let renameTo = "";
-		new Setting(details.createDiv())
-			.setName("Rename concern")
-			.setDesc("Rewrites concern: on every marker note in this group -- a real rename, not a display override. Carries over the base override above and the icon below, if either is set.")
-			.addText((text) => text.setPlaceholder(labelForConcern(concern)).onChange((value) => (renameTo = value)))
-			.addButton((btn) => btn.setButtonText("Rename").onClick(() => void this.renameConcern(snapshot, concern, renameTo)));
-
-		const icons = this.ctx.plugin.settings.concernIcons;
-		const iconSetting = new Setting(details.createDiv())
-			.setName("Icon")
-			.setDesc('Lucide icon name (e.g. "activity", "droplet") shown next to this column\'s header. Leave blank for the built-in default.');
-		const preview = iconSetting.controlEl.createSpan({ cls: "hlth-icon-preview" });
-		preview.appendChild(iconForConcern(concern, icons));
-		iconSetting.addText((text) => {
-			new IconSuggest(this.ctx.app, text.inputEl);
-			text.setPlaceholder("(Default)")
-				.setValue(icons[concern] ?? "")
-				.onChange((value) => {
-					if (value.trim()) icons[concern] = value.trim();
-					else delete icons[concern];
-					preview.empty();
-					preview.appendChild(iconForConcern(concern, icons));
-					void this.ctx.save();
-				});
-		});
-
-		const list = details.createDiv({ cls: "hlth-order-list" });
-		renderDragReorderList(list, markers, { getId: (m) => m.id, getLabel: (m) => m.name }, (order) => void this.saveConcernOrder(order));
 	}
 
 	private async saveConcernOrder(order: MarkerNote[]): Promise<void> {
