@@ -92,8 +92,8 @@ registers a custom Bases view so concern headers open filtered Base views native
     so that it fits whatever space I have.
 29. As a user, I want the widget's rows to deep-link into the full view at that marker, and its header to open
     the dashboard, so that a glance turns into a drill-in with one click.
-30. As a user, I want the widget to recompute when my dashboard opens (not constantly), so that it's cheap given
-    data changes about once a year.
+30. As a user, I want the widget to recompute when my dashboard opens and after my health notes or settings
+    change (not constantly), so that it is current but cheap given data changes about once a year.
 31. As a user who will track a spouse, I want a profile switcher on the dashboard top bar showing exactly one
     active person at a time, so that each person's dashboard stays clean and unambiguous.
 32. As a user, I want each person's visits stored under their own folder, so that two people can share a report
@@ -208,7 +208,8 @@ mount interface. Integration mirrors the established sibling-plugin handshake: t
 `mountHealthWidget(container, { tier, maxRows, onOpenMarker }) → handle{ destroy }` entry point; the host looks
 the plugin up in the plugins registry, owns placement + tier, and destroys the handle on close. The widget is
 pinned to self. Header opens the dashboard via a command; a List row opens the full view at that marker via the
-`onOpenMarker` callback. It recomputes on mount only.
+`onOpenMarker` callback. It recomputes on mount, and shortly after a note in the four health folders or a
+setting changes.
 
 **Prior art / integration.** Follow the two sibling lhak plugins for vault-read and rendering conventions
 (metadata-cache scan → typed snapshot → `ItemView` plain DOM; hand-rolled SVG charts, no charting library;

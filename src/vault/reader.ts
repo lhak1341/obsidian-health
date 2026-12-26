@@ -26,6 +26,9 @@ export const DEFAULT_VAULT_PATHS: VaultPaths = {
 	visitsFolder: "09 about-me/health/labs",
 };
 
+/** Every folder setting `scanVault` reads; derived, so a new folder is also watched by `WidgetRefresh`. */
+export const VAULT_PATH_KEYS = Object.keys(DEFAULT_VAULT_PATHS) as (keyof VaultPaths)[];
+
 export interface VaultSnapshot {
 	markers: MarkerNote[];
 	visits: VisitNote[];

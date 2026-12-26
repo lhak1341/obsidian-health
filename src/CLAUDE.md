@@ -54,8 +54,10 @@
   `.hlth-visit-editor` containers rather than the outer roots; `styles-scope-parity.test.ts`
   fails if the two lists stop covering the same number of views.
 - `mountHealthWidget` (`main.ts`) is the guest side of the dashboard handshake;
-  `obsidian-lhak-dashboard/src/panels/HealthPanel.ts` is the host side. `.hlth-widget { zoom:
-  0.9 }` is intentional, not an oversight — Obsidian is Chromium-only.
+  `obsidian-lhak-dashboard/src/panels/HealthPanel.ts` is the host side. The host sends no refresh
+  events: each mounted widget redraws itself through `WidgetRefresh` (`widget-refresh.ts`), which
+  `saveSettings()` also schedules, so a settings write that skips it leaves the widget stale.
+  `.hlth-widget { zoom: 0.9 }` is intentional, not an oversight — Obsidian is Chromium-only.
 - Command ids are not slugs of display names: "Open dashboard" → `open-health-dashboard`.
   Others: `open-health-planner`, `add-lab-visit`.
 - Lucide-icon text fields use the shared `IconSuggest` (`@lhak/style/obsidian-helpers`). Its

@@ -10,6 +10,7 @@ import { DEFAULT_SETTINGS, settingsFromSaved, type HealthPluginSettings, type Wi
 import { HEALTH_VIEW_TYPE, HealthView } from "./dashboard-view";
 import { HEALTH_VISIT_EDITOR_VIEW_TYPE, HealthVisitEditorView } from "./visit-editor-view";
 import { scanVault, type VaultPaths, type VaultSnapshot } from "./vault/reader";
+import { WidgetRefresh } from "./widget-refresh";
 
 export interface HealthWidgetHandle {
 	destroy(): void;
@@ -23,6 +24,8 @@ export interface HealthWidgetOptions {
 
 export default class HealthPlugin extends Plugin {
 	settings: HealthPluginSettings = DEFAULT_SETTINGS;
+	/** One per mounted widget, so a settings save reaches them and unload stops any the host still holds. */
+	private readonly widgetRefreshes = new Set<WidgetRefresh>();
 
 	async onload(): Promise<void> {
 		this.settings = settingsFromSaved(await this.loadData());
@@ -36,6 +39,10 @@ export default class HealthPlugin extends Plugin {
 			icon: "heart-pulse",
 			factory: (controller, containerEl) => new HealthBasesView(controller, containerEl, this),
 		});
+		this.register(() => {
+			for (const refresh of this.widgetRefreshes) refresh.stop();
+			this.widgetRefreshes.clear();
+		});
 		this.addSettingTab(new HealthSettingTab(this.app, this));
 
 		this.addCommand({
@@ -47,6 +54,7 @@ export default class HealthPlugin extends Plugin {
 
 	async saveSettings(): Promise<void> {
 		await this.saveData(this.settings);
+		for (const refresh of this.widgetRefreshes) refresh.schedule();
 	}
 
 	/** Dashboard/Planner/Visit-editor share a single tab -- switching between them swaps that one
@@ -112,25 +120,45 @@ export default class HealthPlugin extends Plugin {
 		return scanVault(this.app, paths ?? this.settings);
 	}
 
-	/** Public API — mounts a compact widget (e.g. into the lhak-dashboard host). Recomputes on mount only. */
+	/** Public API — mounts a compact widget (e.g. into the lhak-dashboard host). It keeps itself up to
+	 *  date (`WidgetRefresh`) until `destroy()`; the host sends it no refresh events. */
 	mountHealthWidget(container: HTMLElement, opts: HealthWidgetOptions = {}): HealthWidgetHandle {
 		const root = createDiv();
 		container.appendChild(root);
 
-		let destroyed = false;
-		void this.renderWidgetInto(root, opts, () => destroyed);
+		const refresh = new WidgetRefresh({
+			watchVault: (cb) => this.watchVault(cb),
+			paths: () => this.settings,
+			redraw: (isCurrent) => this.renderWidgetInto(root, opts, isCurrent),
+		});
+		this.widgetRefreshes.add(refresh);
 
 		return {
 			destroy: () => {
-				destroyed = true;
+				this.widgetRefreshes.delete(refresh);
+				refresh.stop();
 				root.remove();
 			},
 		};
 	}
 
-	private async renderWidgetInto(root: HTMLElement, opts: HealthWidgetOptions, isDestroyed: () => boolean): Promise<void> {
+	/** Metadata `changed`, not vault `modify`: the scan reads frontmatter from the metadata cache, which
+	 *  lags the write. It does not fire for a rename or delete, so those are watched as well. */
+	private watchVault(cb: (paths: string[]) => void): () => void {
+		const { metadataCache, vault } = this.app;
+		const changed = metadataCache.on("changed", (file) => cb([file.path]));
+		const renamed = vault.on("rename", (file, oldPath) => cb([file.path, oldPath]));
+		const deleted = vault.on("delete", (file) => cb([file.path]));
+		return () => {
+			metadataCache.offref(changed);
+			vault.offref(renamed);
+			vault.offref(deleted);
+		};
+	}
+
+	private async renderWidgetInto(root: HTMLElement, opts: HealthWidgetOptions, isCurrent: () => boolean): Promise<void> {
 		const snapshot = await this.scanVault();
-		if (isDestroyed()) return;
+		if (!isCurrent()) return;
 
 		const profile = resolveDefaultProfile(snapshot.profiles, this.settings.defaultProfile);
 
